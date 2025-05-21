@@ -1,0 +1,14 @@
+
+# Entornos virtuales
+auto_content_streamlit/
+.env
+*.pyc
+__pycache__/
+
+# Credenciales
+credentials_google_auto_content_feed.json
+
+# Archivos temporales
+*.csv
+.DS_Store
+
