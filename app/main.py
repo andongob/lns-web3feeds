@@ -10,12 +10,12 @@ from scripts.fetch_and_classify import read_urls, process_urls
 from scripts.fetch_from_sources import process_sources
 
 # Configuración
-SHEET_KEY = "1CmKTomZsg1xmdvSbM79zrLhhFkk9cWpKydElFjFIJxw"
+SHEET_KEY = "1krxzIvoV0LtURVHJLxqVHsKLacyOZspc7l_B4NFtAgs"
 SHEET_NAME = "urls"
-CREDENTIALS_PATH = "credentials_google_auto_content_feed.json"
+CREDENTIALS_PATH = "credentials_google_accurate_feeds.json"
 
 st.set_page_config(page_title="Auto Content Feed", layout="wide")
-st.title("📰 TGN Feeds")
+st.title("📰 Accurate_Feeds")
 
 # Tabs para diferentes métodos de extracción
 tabs = st.tabs(["Manual (desde Google Sheet)", "Automático (detecta contenido relevante)"])
