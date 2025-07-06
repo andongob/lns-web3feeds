@@ -12,7 +12,38 @@ import datetime
 classifier = pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
 
 # Temáticas posibles
-temas = ["empleo", "emprendimiento"]
+temas = ["blockchain",
+    "Web3",
+    "criptomonedas",
+    "bitcoin",
+    "ethereum",
+    "NFT",
+    "DeFi",
+    "contratos inteligentes",
+    "DAO",
+    "tokenización",
+    "identidad digital",
+    "seguridad",
+    "regulación",
+    "trading",
+    "tokenomics",
+    "minería",
+    "staking",
+    "metaverso",
+    "gaming Web3",
+    "economía descentralizada",
+    "DAO governance",
+    "wallets",
+    "interoperabilidad",
+    "privacidad",
+    "proyectos Web3",
+    "tendencias cripto",
+    "airdrops",
+    "finanzas descentralizadas",
+    "Web3 social",
+    "infraestructura blockchain",
+    "block explorers",
+    "innovación tecnológica"]
 
 # Leer datos desde Google Sheets
 def read_urls(sheet_key, sheet_name, credentials_path):

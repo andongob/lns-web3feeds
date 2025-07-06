@@ -6,7 +6,7 @@ auto_content_streamlit/
 __pycache__/
 
 # Credenciales
-credentials_google_auto_content_feed.json
+credentials_google_accurate_feed.json
 
 # Archivos temporales
 *.csv
