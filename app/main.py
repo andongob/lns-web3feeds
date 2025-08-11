@@ -153,13 +153,19 @@ class WebScraper:
             if not dt_obj:
                 m = re.search(r"(\d{4})[/-](\d{2})[/-](\d{2})", url)
                 if m:
-                    dt_obj = dt(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+                    dt_obj = dt.datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)))  # ✅
                     detected = True
 
-            if not dt_obj:
-                dt_obj = dt.datetime.today()  # fallback hoy (no detectada)
 
+            if not dt_obj:
+                dt_obj = dt.datetime.today()  # ✅
             fecha_date = dt_obj.date()
+
+            def _as_date(x):
+                return x if isinstance(x, dt.date) and not isinstance(x, dt.datetime) else x.date()
+            # y usa: fecha_date = _as_date(dt_obj)
+
+
 
             # --- título + texto ---
             title = soup.title.string.strip() if soup.title else ""

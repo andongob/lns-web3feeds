@@ -12,3 +12,4 @@ credentials_google_accurate_feed.json
 *.csv
 .DS_Store
 
+credentials_google_accurate_feeds.json
