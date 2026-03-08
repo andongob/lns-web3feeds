@@ -1,239 +1,247 @@
-# Accurate Feeds
+# Accurate_Feeds
 
-Este proyecto automatiza la **detección, clasificación y visualización de noticias y artículos relevantes** sobre el ecosistema **Web3, blockchain y tecnologías descentralizadas**. Extrae información desde fuentes fiables, seleccionadas y configurables, y ayuda a estar siempre al día sin perder tiempo navegando manualmente entre decenas de webs.
-
-**Accurate Feeds** está diseñado para analistas, dinamizadores de comunidad, divulgadores y cualquier persona interesada en seguir la actualidad de Web3 y blockchain. Proporciona una interfaz sencilla y visual basada en Streamlit, que permite filtrar, clasificar y exportar contenidos clave.
-
----
-
-## Objetivo del proyecto
-
-- Detectar y reunir automáticamente **noticias, artículos, recursos y tendencias** sobre Web3, blockchain, criptomonedas, DeFi, NFT, DAOs y tecnologías asociadas.
-- Filtrar y clasificar los resultados por **relevancia semántica** (no solo por coincidencia de palabras clave), facilitando la curación de contenidos.
-- Visualizar el resultado en una **interfaz Streamlit** accesible desde cualquier navegador.
-- Permitir la exportación y distribución (por email, CSV, etc.) de las noticias seleccionadas como más útiles o impactantes.
+Scraper y clasificador ligero para detectar artículos relevantes sobre blockchain/Web3 a partir de una lista de URLs base (Google Sheets).
+Interfaz en Streamlit con progreso, registros en vivo y filtros por fecha y score.
 
 ---
 
-## ¿Qué resuelve?
+## Funciones
 
-- Evita el rastreo manual diario de docenas de webs y fuentes de noticias.
-- Centraliza y **filtra el flujo informativo**, resaltando solo lo relevante para la comunidad Web3/blockchain.
-- Ahorra tiempo y mejora la toma de decisiones, manteniendo a tu equipo o comunidad siempre informados.
-- **Personalizable:** puedes ajustar las fuentes y los temas de interés en cualquier momento.
-
----
-
-## ¿Cómo funciona?
-
-1. Configuras las fuentes de información (URLs) y los temas clave que te interesan.
-2. Accurate Feeds escanea periódicamente las fuentes, extrae los contenidos más recientes y filtra por relevancia.
-3. Te muestra una selección priorizada en una app Streamlit, lista para ser consultada, compartida o exportada.
+- Lectura de URLs base desde Google Sheets.
+- Extracción de enlaces de artículos y contenido (título + primeros párrafos).
+- Clasificación semántica con embeddings y similitud coseno.
+- Detección de fecha del artículo (meta tags, `<time>`, clases comunes y patrón en la URL).
+- UI con barra de progreso, logs por enlace, filtros y tabla.
+- Cache del modelo para evitar recargas entre ejecuciones.
 
 ---
 
-## Estructura del proyecto
+## Estructura
 
 ```
-accurate-feeds/
-├── app/
-│   └── main.py                  # Interfaz Streamlit con pestañas
-├── scripts/
-│   ├── fetch_and_classify.py    # Clasificación manual (modelo zero-shot)
-│   ├── fetch_from_sources.py    # Extracción automática + detección semántica
-│   └── email_sender.py          # Envío de resumen por correo
-├── credentials_google_accurate_feeds.json
-├── requirements.txt
-├── README.md
+lns-accurate-feeds/
+├─ app/
+│  └─ main.py                 # UI Streamlit + orquestación
+├─ scripts/
+│  ├─ __init__.py
+│  └─ fetch_from_sources.py   # utilidades (Google Sheets, heurística de enlaces, temas)
+├─ requirements.txt
+├─ .gitignore
+└─ README.md
 ```
 
 ---
 
-## Requisitos técnicos
+## Requisitos
 
-- Python 3.10 (recomendado)
-- Cuenta de Google Cloud (puedes usar una gratuita, dentro de los límites razonables)
-- Hoja de cálculo Google Sheets compartida con una cuenta de servicio
-- Navegador moderno (Chrome, Firefox, Edge...)
-
-> ⚠️ Si tu organización no permite cuentas de servicio externas, deberás solicitar acceso manual al administrador.
+- Python 3.11 o superior
+- Dependencias recomendadas:
+  ```
+  streamlit==1.36.0
+  sentence-transformers==2.7.0
+  torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
+  gspread==6.0.2
+  google-auth==2.33.0
+  beautifulsoup4==4.12.3
+  requests==2.32.3
+  pandas==2.2.2
+  python-dateutil==2.9.0.post0
+  urllib3==2.2.3
+  ```
 
 ---
 
-## Instalación paso a paso
+## Configuración de credenciales (Google Sheets)
 
-### 1. Crear y activar el entorno virtual
+El acceso se realiza con Service Account.
 
-```bash
-python3.10 -m venv accurate-feeds
-source accurate-feeds/bin/activate
+1. Google Cloud: habilita Sheets API y Drive API.
+2. Crea una Service Account y descarga el JSON.
+3. Comparte la hoja con el email de la Service Account.
+4. No subas el JSON al repositorio. Añádelo a `.gitignore`.
+
+Para despliegue en Streamlit Cloud usa Secrets; en local utiliza una ruta de archivo. El proyecto soporta ambas vías.
+
+---
+
+## Configuración de la aplicación
+
+En `app/main.py`:
+
+```python
+SHEET_CONFIG = {
+    "KEY": "TU_SHEET_ID",
+    "NAME": "urls",
+    "CREDS_PATH": "credentials_google_accurate_feeds.json"  # solo en local
+}
 ```
 
-### 2. Instalar las dependencias necesarias
+Barra lateral:
+
+- Máx. fuentes: número de URLs base a procesar.
+- Máx. enlaces por fuente: límite de enlaces por dominio.
+- Umbral de relevancia: score mínimo (0 a 1).
+- Fecha desde: filtro temporal.
+
+---
+
+## Ejecución local
 
 ```bash
 pip install -r requirements.txt
-pip install sentence-transformers tabulate
+streamlit run app/main.py --server.fileWatcherType none
 ```
 
-### 3. Configurar acceso a Google Sheets
-
-- Crea un proyecto en [Google Cloud Console](https://console.cloud.google.com)
-- Activa las APIs de Google Sheets y Google Drive
-- Crea una cuenta de servicio y descarga el archivo JSON
-- Renombra el archivo a: `credentials_google_accurate_feeds.json`
-- Comparte la hoja de cálculo con el email de la cuenta de servicio
+La primera ejecución puede tardar mientras se descarga el modelo. A partir de entonces se usa la cache (`@st.cache_resource`).
 
 ---
 
-## Formato de la hoja de Google Sheets
+## Despliegue
 
-Nombre de la pestaña: `urls`
+### Streamlit Community Cloud
 
-| url         |
-| ----------- |
-| https://... |
-| https://... |
+1. Sube el repo a GitHub.
+2. Crea la app en Streamlit Cloud.
+3. En Secrets añade:
 
-Estas URLs serán las **fuentes base** desde donde se extraerán artículos y noticias.
+```
+[gcp_service_account]
+type="service_account"
+project_id="..."
+private_key_id="..."
+private_key="-----BEGIN PRIVATE KEY-----
+...
+-----END PRIVATE KEY-----
+"
+client_email="...@...iam.gserviceaccount.com"
 
----
-
-## Problemas resueltos durante el desarrollo
-
-| Problema                                                   | Solución                                                                      |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `ModuleNotFoundError: transformers`                      | Instalar dentro del entorno virtual con `pip install transformers`           |
-| `torch.classes RuntimeError` al usar PyTorch y Streamlit | Solucionado al usar Python 3.10 y desactivar watcher de Streamlit              |
-| `KeyError: 'clasificacion'`                              | Sucede cuando la hoja está vacía o mal estructurada                          |
-| Streamlit usa entorno incorrecto                           | Lanzar con:`accurate-feeds/bin/python -m streamlit run app/main.py`          |
-| `tabulate` no instalado para `df.to_markdown()`        | Instalar con:`pip install tabulate`                                          |
-| No se detectaban artículos relevantes                     | Se mejoró el scraping y se pasó a embeddings semánticos (no clasificación) |
-
-
----
-
-## Pasos para crear un archivo de credenciales Google (cuenta de servicio)
-
-### 1. Ve a Google Cloud Console
-
-* Entra en [https://console.cloud.google.com/](https://console.cloud.google.com/)
-* Inicia sesión con la cuenta de Google que quieres usar para tu nuevo proyecto.
-
----
-
-### 2. Crea un nuevo proyecto (o elige uno existente)
-
-* Arriba a la izquierda, haz clic en el  selector de proyectos .
-* Haz clic en " Nuevo Proyecto ", ponle nombre (ej: `accurate-feeds`) y créalo.
-
----
-
-### 3. Activa las APIs necesarias
-
-* Ve a "APIs y servicios" > "Biblioteca"
-* Busca y activa:
-  * Google Drive API
-  * Google Sheets API
-
----
-
-### 4. Crea una cuenta de servicio
-
-* Ve a "IAM y administración" > "Cuentas de servicio"
-* Haz clic en " Crear cuenta de servicio "
-* Ponle un nombre, ej: `accurate-feeds-bot`
-* Clic en " Crear y continuar "
-* No es necesario añadir roles extra para este caso, pero puedes poner “Editor” o “Propietario” para pruebas.
-* Siguiente > Hecho
-
----
-
-### 5. Genera y descarga el archivo de credenciales
-
-* Busca tu nueva cuenta de servicio en la lista.
-* Haz clic en el email de la cuenta.
-* Ve a la pestaña " Claves " o " Keys "
-* Clic en " Añadir clave " > " Crear clave nueva "
-* Elige JSON y descarga el archivo.
-
-Renómbralo si quieres, por ejemplo:
-
-`credentials_google_accurate_feeds.json`
-
----
-
-### 6. Comparte tu Google Sheet con el email de la cuenta de servicio
-
-* Abre tu hoja de Google Sheets donde pondrás las URLs.
-* Clic en “Compartir”.
-* Pega el email de la cuenta de servicio (sale en el JSON y en la consola, algo así como `accurate-feeds-bot@tu-proyecto.iam.gserviceaccount.com`)
-* Da acceso de “Editor” o “Lector” según tu flujo.
-
----
-
-### 7. Coloca el archivo JSON en tu proyecto
-
-* Ponlo en la carpeta raíz de tu proyecto (donde lo espera tu script Python).
-
----
-
-## ¡Arrancar el proyecto!
-
-
-streamlit run app/main.py
-
----
-
-### ¿Dudas habituales?
-
-* ¿El archivo .json es sensible?
-
-  Sí, es privado. No lo subas a GitHub ni a repos públicos.
-* ¿Y si quiero usar otra cuenta?
-
-  Solo repite los pasos con la cuenta y proyecto adecuados.
-* ¿No me deja ver la hoja?
-
-  Asegúrate de haber compartido la hoja con el email de la cuenta de servicio, no con tu email personal.
-
-
-## ¿Cómo se usa?
-
-### Lanzar la app en servidor local
-
-```bash
-accurate-feeds/bin/python -m streamlit run app/main.py
+[sheets]
+sheet_key="TU_SHEET_ID"
+sheet_name="urls"
 ```
 
-Esto abrirá la aplicación en tu navegador en `http://localhost:8501`
+4. (Opcional) `.streamlit/config.toml`:
+```
+[server]
+fileWatcherType = "none"
+```
 
-### Opciones dentro de la app:
+### Render
 
-- Manual: leer las URLs de la hoja de cálculo y clasificarlas.
-- Automático: escanear las webs e identificar artículos relevantes usando análisis semántico.
+Start command:
+```
+streamlit run app/main.py --server.port $PORT --server.address 0.0.0.0 --server.fileWatcherType none
+```
 
-### Enviar resultados por correo (opcional):
-
-```python
-from scripts.email_sender import enviar_email
-enviar_email(df, ["equipo@ejemplo.com"], "tu_email@gmail.com", "tu_clave_app")
+Variables de entorno recomendadas para cache persistente del modelo:
+```
+HF_HOME=/var/data/hf_cache
+TRANSFORMERS_CACHE=/var/data/hf_cache/transformers
+SENTENCE_TRANSFORMERS_HOME=/var/data/hf_cache/sentence_transformers
 ```
 
 ---
 
-## Automatizar con cron
+## Flujo de datos
 
-Puedes ejecutar el procesamiento varias veces al día:
-
-```bash
-0 8,11,13,16 * * * /ruta/a/accurate-feeds/bin/python scripts/fetch_from_sources.py
-```
+1. Lectura de hoja: `read_base_urls()` obtiene la columna A sin cabecera.
+2. Scraping por fuente:
+   - Descarga HTML con `requests` y reintentos.
+   - Extrae `<a href>`; filtra por patrones de artículos.
+3. Extracción de contenido:
+   - Título (`<title>` o `<h1>`).
+   - Primeros párrafos significativos.
+   - Fecha por orden de confianza: meta tags (`article:published_time`, `datePublished`, etc.), `<time datetime>`, clases comunes, patrón `YYYY/MM/DD` o `YYYY-MM-DD` en la URL. Si no se detecta, usa la fecha actual y se marca como no detectada.
+4. Embeddings y score:
+   - Embedding del texto del artículo.
+   - Similitud coseno contra embeddings de la lista de temas.
+   - Se queda el máximo score por tema; si supera el umbral, se considera relevante.
+5. Presentación y filtros en UI.
 
 ---
 
-## Créditos
+## Modelos de Machine Learning
 
-Desarrollado por [lanavajasuiza.tech](https://lanavajasuiza.tech) como herramienta para la curación inteligente de noticias y recursos en el ecosistema Web3 y blockchain.
+### Qué modelo se usa
+
+- `sentence-transformers/all-MiniLM-L6-v2`
+  - Longitud del embedding: 384 dimensiones.
+  - Entrenado para similitud semántica a nivel de frase/oración.
+  - Rápido en CPU, ideal para PoC y despliegues ligeros.
+
+### Por qué este modelo
+
+- Compromiso equilibrado entre calidad y velocidad.
+- Latencias bajas sin GPU.
+- Tamaño reducido que acelera descarga y cold start.
+- Rendimiento sólido para tareas de búsqueda semántica y clasificación por similitud.
+
+### Cómo funciona la clasificación
+
+1. Se define un conjunto de temas de referencia (lista de strings).
+2. Se calculan embeddings de los temas una sola vez.
+3. Para cada artículo:
+   - Se obtiene su embedding.
+   - Se calcula la similitud coseno entre el embedding del artículo y el embedding de cada tema.
+   - Se toma el score máximo:
+     ```
+     score = max( cos(emb_articulo, emb_tema_i) )
+     ```
+   - Si `score >= umbral`, el artículo se considera relevante y se etiqueta con el tema de mayor similitud.
+
+La similitud coseno mide el ángulo entre vectores normalizados. Valores cercanos a 1 indican alta similitud semántica; 0 implica ortogonalidad; negativos indican disimilitud.
+
+### Decisiones de diseño
+
+- Mean pooling y normalización integradas en `SentenceTransformer`.
+- Texto limitado a los primeros párrafos para reducir latencia y ruido.
+- Umbral por defecto 0.55–0.65; ajústalo según precisión/recobrado deseados.
+
+### Alternativas y extensiones
+
+- Modelos más grandes: `all-MiniLM-L12-v2`.
+- Multilingüe: `paraphrase-multilingual-MiniLM-L12-v2`.
+- Modelos e5-small/e5-base para retrieval.
+- Entrenamiento fino con datos históricos para ajustar por dominio.
 
 ---
+
+## Personalización
+
+- Añadir temas: edita `temas` en `scripts/fetch_from_sources.py`.
+- Ampliar heurística de enlaces: patrones por dominio en `es_enlace_articulo` y lista negra si es necesario.
+- Umbral por dominio: tabla `{dominio: umbral}` aplicada tras el cálculo de similitud.
+
+---
+
+## Buenas prácticas de rendimiento
+
+- Limitar fuentes y enlaces por fuente durante el PoC.
+- Timeouts de red y reintentos.
+- User-Agent explícito.
+- Cache de modelo con `@st.cache_resource`.
+- Texto truncado a 2–3 párrafos para acelerar embeddings.
+
+---
+
+## Resolución de problemas
+
+- Streamlit y torch: usar `--server.fileWatcherType none`.
+- Error de fecha tipo "module is not callable": usar `datetime.datetime(...)`, no `dt(...)`.
+- Hoja inaccesible: revisar `SHEET_KEY`, `SHEET_NAME` y compartir con la Service Account.
+- Git push pide contraseña: usar Personal Access Token o SSH.
+- Cold start lento: normal por descarga del modelo; usar cache persistente en Render.
+
+---
+
+## Seguridad
+
+- No subir JSON de credenciales al repositorio.
+- Usar Secrets (Streamlit Cloud) o variables de entorno (Render).
+- Rotar claves si se incluyeron en commits anteriores.
+
+---
+
+## Licencia
+
+MIT.
