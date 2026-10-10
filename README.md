@@ -34,7 +34,7 @@ lns-accurate-feeds/
 
 ## Requisitos
 
-- Python 3.11 o superior
+- Python 3.12 (fijado en `.python-version`, que es lo que lee Render; `PYTHON_VERSION` en el panel tiene prioridad). `torch==2.2.2` no publica wheels para 3.13+.
 - Dependencias recomendadas:
   ```
   streamlit==1.36.0
