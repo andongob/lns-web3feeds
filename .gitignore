@@ -1,17 +1,15 @@
 
 # Entornos virtuales
 auto_content_streamlit/
+accurate-feeds/
 .env
 *.pyc
 __pycache__/
 
 # Credenciales
 credentials_google_accurate_feed.json
+credentials_google_accurate_feeds.json
 
 # Archivos temporales
 *.csv
 .DS_Store
-
-credentials_google_accurate_feeds.json
-credentials_google_accurate_feeds.json
-credentials_google_accurate_feeds.json

@@ -1,247 +1,248 @@
 # Accurate_Feeds
 
-Scraper y clasificador ligero para detectar artículos relevantes sobre blockchain/Web3 a partir de una lista de URLs base (Google Sheets).
-Interfaz en Streamlit con progreso, registros en vivo y filtros por fecha y score.
+Aplicación en Python para descubrir y clasificar artículos relevantes sobre blockchain y Web3 a partir de una lista de URLs base almacenada en Google Sheets. La interfaz está construida con Streamlit y el núcleo del procesamiento se apoya en `sentence-transformers` para puntuar relevancia semántica.
 
----
+## Qué hace
 
-## Funciones
+- Lee URLs base desde una hoja de Google Sheets.
+- Descubre enlaces candidatos a artículo mediante heurísticas por patrón.
+- Extrae título, fecha estimada/publicada y fragmento de contenido.
+- Calcula embeddings y asigna score + tema más cercano.
+- Muestra resultados filtrables por score y fecha en una UI de Streamlit.
+- Expone logs de ejecución cuando el modo `Debug` está activo.
 
-- Lectura de URLs base desde Google Sheets.
-- Extracción de enlaces de artículos y contenido (título + primeros párrafos).
-- Clasificación semántica con embeddings y similitud coseno.
-- Detección de fecha del artículo (meta tags, `<time>`, clases comunes y patrón en la URL).
-- UI con barra de progreso, logs por enlace, filtros y tabla.
-- Cache del modelo para evitar recargas entre ejecuciones.
+## Arquitectura actual
 
----
+Tras el refactor, el proyecto queda separado en UI, configuración, clientes externos y servicios de dominio:
 
-## Estructura
-
-```
-lns-accurate-feeds/
+```text
+lns-web3feeds/
 ├─ app/
-│  └─ main.py                 # UI Streamlit + orquestación
+│  └─ main.py
+├─ src/
+│  └─ accurate_feeds/
+│     ├─ clients/
+│     │  ├─ http_client.py
+│     │  └─ sheets_client.py
+│     ├─ constants/
+│     │  └─ topics.py
+│     ├─ services/
+│     │  ├─ article_extractor.py
+│     │  ├─ classifier.py
+│     │  ├─ date_parser.py
+│     │  ├─ link_discovery.py
+│     │  └─ pipeline.py
+│     ├─ config.py
+│     └─ models.py
 ├─ scripts/
-│  ├─ __init__.py
-│  └─ fetch_from_sources.py   # utilidades (Google Sheets, heurística de enlaces, temas)
+│  └─ fetch_from_sources.py
 ├─ requirements.txt
-├─ .gitignore
 └─ README.md
 ```
 
----
+### Responsabilidades por módulo
+
+- `app/main.py`: UI de Streamlit, lectura de inputs, carga cacheada del pipeline y render de resultados.
+- `src/accurate_feeds/config.py`: carga de configuración desde variables de entorno o `st.secrets`.
+- `src/accurate_feeds/clients/http_client.py`: cliente HTTP con headers y reintentos.
+- `src/accurate_feeds/clients/sheets_client.py`: lectura de URLs base desde Google Sheets.
+- `src/accurate_feeds/services/link_discovery.py`: heurísticas para detectar enlaces tipo artículo.
+- `src/accurate_feeds/services/article_extractor.py`: extracción de título, texto y fecha.
+- `src/accurate_feeds/services/date_parser.py`: parsing de fecha desde HTML o URL.
+- `src/accurate_feeds/services/classifier.py`: scoring semántico contra la taxonomía de temas.
+- `src/accurate_feeds/services/pipeline.py`: orquestación end-to-end.
+- `src/accurate_feeds/models.py`: modelos `Article` y `ScoredArticle`.
+
+## Flujo de procesamiento
+
+1. `SheetsClient` lee la columna A de la hoja configurada.
+2. `HttpClient` descarga el HTML de cada fuente.
+3. `link_discovery.extract_article_links()` filtra anchors que parecen artículos.
+4. `ArticleExtractor` obtiene título, primeros párrafos y fecha.
+5. `SemanticClassifier` calcula el embedding del artículo y lo compara con los temas definidos en `topics.py`.
+6. `FeedPipeline` filtra por score mínimo y fecha mínima.
+7. Streamlit renderiza tarjetas, tabla y métricas.
 
 ## Requisitos
 
 - Python 3.11 o superior
-- Dependencias recomendadas:
-  ```
-  streamlit==1.36.0
-  sentence-transformers==2.7.0
-  torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
-  gspread==6.0.2
-  google-auth==2.33.0
-  beautifulsoup4==4.12.3
-  requests==2.32.3
-  pandas==2.2.2
-  python-dateutil==2.9.0.post0
-  urllib3==2.2.3
-  ```
+- Dependencias definidas en [requirements.txt](/home/andongob/Documentos/LNS/LNS_WEB_APP/lns-web3feeds/requirements.txt)
 
----
+Dependencias principales:
 
-## Configuración de credenciales (Google Sheets)
+```text
+streamlit==1.35.0
+sentence-transformers==2.7.0
+transformers==4.41.1
+torch==2.2.2
+pandas==2.2.2
+requests==2.32.2
+beautifulsoup4==4.12.3
+gspread==6.0.0
+oauth2client==4.1.3
+python-dateutil==2.9.0.post0
+```
+
+## Configuración
+
+La aplicación soporta configuración por variables de entorno y por `st.secrets`.
+
+### Variables de entorno
+
+```bash
+SHEET_KEY="TU_SHEET_ID"
+SHEET_NAME="urls"
+GOOGLE_CREDS_PATH="credentials_google_accurate_feeds.json"
+MODEL_NAME="all-MiniLM-L6-v2"
+REQUEST_TIMEOUT="8"
+VERIFY_SSL="false"
+```
+
+Notas:
+
+- `SHEET_KEY` tiene un valor por defecto en código para la PoC actual, pero conviene sobreescribirlo fuera del repositorio.
+- `SHEET_NAME` por defecto es `urls`.
+- `GOOGLE_CREDS_PATH` apunta al JSON de la Service Account en local.
+- `VERIFY_SSL=false` mantiene el comportamiento actual; para endurecer el entorno, actívalo y corrige los certificados de origen si hace falta.
+
+### Streamlit Secrets
+
+El código actual busca estas claves:
+
+```toml
+[sheets]
+sheet_key = "TU_SHEET_ID"
+sheet_name = "urls"
+creds_path = "credentials_google_accurate_feeds.json"
+
+[model]
+name = "all-MiniLM-L6-v2"
+
+[http]
+timeout = "8"
+verify_ssl = "false"
+```
+
+## Credenciales de Google Sheets
 
 El acceso se realiza con Service Account.
 
-1. Google Cloud: habilita Sheets API y Drive API.
-2. Crea una Service Account y descarga el JSON.
-3. Comparte la hoja con el email de la Service Account.
-4. No subas el JSON al repositorio. Añádelo a `.gitignore`.
+1. Habilita Google Sheets API y Google Drive API en Google Cloud.
+2. Crea una Service Account.
+3. Descarga el JSON de credenciales.
+4. Comparte la hoja con el email de la Service Account.
+5. No subas ese JSON al repositorio.
 
-Para despliegue en Streamlit Cloud usa Secrets; en local utiliza una ruta de archivo. El proyecto soporta ambas vías.
-
----
-
-## Configuración de la aplicación
-
-En `app/main.py`:
-
-```python
-SHEET_CONFIG = {
-    "KEY": "TU_SHEET_ID",
-    "NAME": "urls",
-    "CREDS_PATH": "credentials_google_accurate_feeds.json"  # solo en local
-}
-```
-
-Barra lateral:
-
-- Máx. fuentes: número de URLs base a procesar.
-- Máx. enlaces por fuente: límite de enlaces por dominio.
-- Umbral de relevancia: score mínimo (0 a 1).
-- Fecha desde: filtro temporal.
-
----
+En local, usa `GOOGLE_CREDS_PATH`. En despliegue, lo correcto es inyectar secretos y no mantener el archivo en el árbol del proyecto.
 
 ## Ejecución local
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 streamlit run app/main.py --server.fileWatcherType none
 ```
 
-La primera ejecución puede tardar mientras se descarga el modelo. A partir de entonces se usa la cache (`@st.cache_resource`).
+La primera ejecución puede tardar por la descarga del modelo.
 
----
+## Uso de la interfaz
 
-## Despliegue
+En la barra lateral puedes ajustar:
 
-### Streamlit Community Cloud
+- `Debug`: muestra logs del pipeline.
+- `Máx. fuentes`: cuántas URLs base procesar.
+- `Máx. enlaces por fuente`: recorte por dominio/fuente.
+- `Umbral relevancia`: score mínimo para aceptar un artículo.
+- `Mostrar articulos desde`: fecha mínima de publicación.
 
-1. Sube el repo a GitHub.
-2. Crea la app en Streamlit Cloud.
-3. En Secrets añade:
+Al ejecutar:
 
-```
-[gcp_service_account]
-type="service_account"
-project_id="..."
-private_key_id="..."
-private_key="-----BEGIN PRIVATE KEY-----
-...
------END PRIVATE KEY-----
-"
-client_email="...@...iam.gserviceaccount.com"
+- La app muestra progreso por fuente.
+- Si `Debug` está activo, enseña eventos y errores del pipeline.
+- Los resultados se pueden volver a filtrar por score y fecha.
 
-[sheets]
-sheet_key="TU_SHEET_ID"
-sheet_name="urls"
-```
+## Modelo de clasificación
 
-4. (Opcional) `.streamlit/config.toml`:
-```
-[server]
-fileWatcherType = "none"
-```
+Modelo por defecto:
 
-### Render
+- `all-MiniLM-L6-v2`
 
-Start command:
-```
-streamlit run app/main.py --server.port $PORT --server.address 0.0.0.0 --server.fileWatcherType none
-```
+Estrategia:
 
-Variables de entorno recomendadas para cache persistente del modelo:
-```
-HF_HOME=/var/data/hf_cache
-TRANSFORMERS_CACHE=/var/data/hf_cache/transformers
-SENTENCE_TRANSFORMERS_HOME=/var/data/hf_cache/sentence_transformers
-```
+1. Se define una lista fija de temas en `src/accurate_feeds/constants/topics.py`.
+2. Se calculan embeddings de esos temas una sola vez al cargar el pipeline.
+3. Cada artículo se compara con esa base mediante similitud coseno.
+4. Se conserva el score máximo y el tema asociado.
 
----
-
-## Flujo de datos
-
-1. Lectura de hoja: `read_base_urls()` obtiene la columna A sin cabecera.
-2. Scraping por fuente:
-   - Descarga HTML con `requests` y reintentos.
-   - Extrae `<a href>`; filtra por patrones de artículos.
-3. Extracción de contenido:
-   - Título (`<title>` o `<h1>`).
-   - Primeros párrafos significativos.
-   - Fecha por orden de confianza: meta tags (`article:published_time`, `datePublished`, etc.), `<time datetime>`, clases comunes, patrón `YYYY/MM/DD` o `YYYY-MM-DD` en la URL. Si no se detecta, usa la fecha actual y se marca como no detectada.
-4. Embeddings y score:
-   - Embedding del texto del artículo.
-   - Similitud coseno contra embeddings de la lista de temas.
-   - Se queda el máximo score por tema; si supera el umbral, se considera relevante.
-5. Presentación y filtros en UI.
-
----
-
-## Modelos de Machine Learning
-
-### Qué modelo se usa
-
-- `sentence-transformers/all-MiniLM-L6-v2`
-  - Longitud del embedding: 384 dimensiones.
-  - Entrenado para similitud semántica a nivel de frase/oración.
-  - Rápido en CPU, ideal para PoC y despliegues ligeros.
-
-### Por qué este modelo
-
-- Compromiso equilibrado entre calidad y velocidad.
-- Latencias bajas sin GPU.
-- Tamaño reducido que acelera descarga y cold start.
-- Rendimiento sólido para tareas de búsqueda semántica y clasificación por similitud.
-
-### Cómo funciona la clasificación
-
-1. Se define un conjunto de temas de referencia (lista de strings).
-2. Se calculan embeddings de los temas una sola vez.
-3. Para cada artículo:
-   - Se obtiene su embedding.
-   - Se calcula la similitud coseno entre el embedding del artículo y el embedding de cada tema.
-   - Se toma el score máximo:
-     ```
-     score = max( cos(emb_articulo, emb_tema_i) )
-     ```
-   - Si `score >= umbral`, el artículo se considera relevante y se etiqueta con el tema de mayor similitud.
-
-La similitud coseno mide el ángulo entre vectores normalizados. Valores cercanos a 1 indican alta similitud semántica; 0 implica ortogonalidad; negativos indican disimilitud.
-
-### Decisiones de diseño
-
-- Mean pooling y normalización integradas en `SentenceTransformer`.
-- Texto limitado a los primeros párrafos para reducir latencia y ruido.
-- Umbral por defecto 0.55–0.65; ajústalo según precisión/recobrado deseados.
-
-### Alternativas y extensiones
-
-- Modelos más grandes: `all-MiniLM-L12-v2`.
-- Multilingüe: `paraphrase-multilingual-MiniLM-L12-v2`.
-- Modelos e5-small/e5-base para retrieval.
-- Entrenamiento fino con datos históricos para ajustar por dominio.
-
----
+Este enfoque es rápido y adecuado para PoC, pero no sustituye un clasificador entrenado con datos propios.
 
 ## Personalización
 
-- Añadir temas: edita `temas` en `scripts/fetch_from_sources.py`.
-- Ampliar heurística de enlaces: patrones por dominio en `es_enlace_articulo` y lista negra si es necesario.
-- Umbral por dominio: tabla `{dominio: umbral}` aplicada tras el cálculo de similitud.
+### Añadir o cambiar temas
 
----
+Edita:
 
-## Buenas prácticas de rendimiento
+- [src/accurate_feeds/constants/topics.py](/home/andongob/Documentos/LNS/LNS_WEB_APP/lns-web3feeds/src/accurate_feeds/constants/topics.py)
 
-- Limitar fuentes y enlaces por fuente durante el PoC.
-- Timeouts de red y reintentos.
-- User-Agent explícito.
-- Cache de modelo con `@st.cache_resource`.
-- Texto truncado a 2–3 párrafos para acelerar embeddings.
+### Ajustar heurísticas de descubrimiento
 
----
+Edita:
 
-## Resolución de problemas
+- [src/accurate_feeds/services/link_discovery.py](/home/andongob/Documentos/LNS/LNS_WEB_APP/lns-web3feeds/src/accurate_feeds/services/link_discovery.py)
 
-- Streamlit y torch: usar `--server.fileWatcherType none`.
-- Error de fecha tipo "module is not callable": usar `datetime.datetime(...)`, no `dt(...)`.
-- Hoja inaccesible: revisar `SHEET_KEY`, `SHEET_NAME` y compartir con la Service Account.
-- Git push pide contraseña: usar Personal Access Token o SSH.
-- Cold start lento: normal por descarga del modelo; usar cache persistente en Render.
+### Ajustar extracción de contenido o fecha
 
----
+Edita:
+
+- [src/accurate_feeds/services/article_extractor.py](/home/andongob/Documentos/LNS/LNS_WEB_APP/lns-web3feeds/src/accurate_feeds/services/article_extractor.py)
+- [src/accurate_feeds/services/date_parser.py](/home/andongob/Documentos/LNS/LNS_WEB_APP/lns-web3feeds/src/accurate_feeds/services/date_parser.py)
+
+## Limitaciones conocidas
+
+- La detección de enlaces es heurística y puede dejar fuera artículos válidos o incluir enlaces no deseados.
+- La extracción de contenido depende de HTML poco uniforme entre medios.
+- Si no se detecta fecha, se usa la fecha actual como fallback y el resultado se marca como `estimada`.
+- El pipeline es secuencial; con muchas fuentes puede ser lento.
+- `scripts/fetch_from_sources.py` sigue existiendo como módulo legado y todavía no está consolidado con la nueva arquitectura.
+- La aplicación todavía depende de un archivo de credenciales local si no se configura `st.secrets`.
+
+## Rendimiento
+
+- El modelo se cachea con `@st.cache_resource`.
+- El contenido se limita a los primeros párrafos significativos.
+- El cliente HTTP usa reintentos automáticos para códigos transitorios.
+- Para PoC, conviene mantener bajo `Máx. fuentes` y `Máx. enlaces por fuente`.
+
+## Verificación básica
+
+Para validar sintaxis:
+
+```bash
+python3 -m py_compile app/main.py
+python3 -m py_compile src/accurate_feeds/config.py src/accurate_feeds/models.py
+python3 -m py_compile src/accurate_feeds/clients/http_client.py src/accurate_feeds/clients/sheets_client.py
+python3 -m py_compile src/accurate_feeds/services/article_extractor.py src/accurate_feeds/services/classifier.py
+python3 -m py_compile src/accurate_feeds/services/date_parser.py src/accurate_feeds/services/link_discovery.py src/accurate_feeds/services/pipeline.py
+```
+
+## Problemas frecuentes
+
+- `No se encontraron resultados relevantes`: baja el umbral o amplía el rango de fechas.
+- Error leyendo la hoja: revisa `SHEET_KEY`, `SHEET_NAME`, permisos de la Service Account y ruta del JSON.
+- Arranque lento: normal en el primer uso por descarga del modelo.
+- Problemas SSL: el comportamiento actual permite `VERIFY_SSL=false`; si activas verificación, asegúrate de que los certificados remotos sean válidos.
 
 ## Seguridad
 
-- No subir JSON de credenciales al repositorio.
-- Usar Secrets (Streamlit Cloud) o variables de entorno (Render).
-- Rotar claves si se incluyeron en commits anteriores.
+- No subas el JSON de credenciales.
+- No mantengas secretos en `app/main.py`.
+- Usa variables de entorno o `st.secrets`.
+- Si un secreto se versionó o compartió, rótalo.
 
----
+## Siguientes pasos recomendados
 
-## Licencia
-
-MIT.
+- Consolidar o retirar `scripts/fetch_from_sources.py`.
+- Añadir tests para `date_parser`, `link_discovery` y `pipeline`.
+- Mover credenciales fuera del árbol del repositorio.
+- Añadir persistencia de resultados y observabilidad más estructurada.
